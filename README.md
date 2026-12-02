@@ -70,7 +70,6 @@ go run ./backend
 
 ### Frontend (Vue + Vite)
 ```bash
-cd frontend
 npm install
 npm run dev
 ```
