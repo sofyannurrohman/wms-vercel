@@ -310,10 +310,14 @@
                     :class="{
                       'bg-indigo-100 text-indigo-600': item.type === 'INBOUND',
                       'bg-amber-100 text-amber-600': item.type === 'ADJUSTMENT',
-                      'bg-emerald-100 text-emerald-600': item.type === 'SALE'
+                      'bg-emerald-100 text-emerald-600': item.type === 'SALE',
+                      'bg-rose-100 text-rose-600': item.type === 'SHIPMENT_OUT',
+                      'bg-sky-100 text-sky-600': item.type === 'SHIPMENT_RETURN'
                     }">
                     <svg v-if="item.type === 'INBOUND'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"/></svg>
                     <svg v-else-if="item.type === 'ADJUSTMENT'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                    <svg v-else-if="item.type === 'SHIPMENT_OUT'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+                    <svg v-else-if="item.type === 'SHIPMENT_RETURN'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
                     <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                   </div>
                   <!-- Content card -->
@@ -324,7 +328,9 @@
                           :class="{
                             'bg-indigo-50 text-indigo-700': item.type === 'INBOUND',
                             'bg-amber-50 text-amber-700': item.type === 'ADJUSTMENT',
-                            'bg-emerald-50 text-emerald-700': item.type === 'SALE'
+                            'bg-emerald-50 text-emerald-700': item.type === 'SALE',
+                            'bg-rose-50 text-rose-700': item.type === 'SHIPMENT_OUT',
+                            'bg-sky-50 text-sky-700': item.type === 'SHIPMENT_RETURN'
                           }">{{ item.type }}</span>
                         <p class="text-sm font-bold text-slate-800">{{ item.reference || 'Tanpa Referensi' }}</p>
                       </div>

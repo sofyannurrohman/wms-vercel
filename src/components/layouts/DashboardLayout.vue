@@ -105,6 +105,28 @@
             Gudang &amp; Stok
           </router-link>
 
+          <!-- Pengiriman & Tracking (1-Click Direct Link) -->
+          <router-link
+            to="/dashboard/shipments/management"
+            class="sidebar-link group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-150 mt-0.5"
+            active-class="sidebar-link-active"
+            @click="handleNavClick"
+          >
+            <Truck class="sidebar-icon w-5 h-5 mr-3 flex-shrink-0" />
+            Pengiriman &amp; Tracking
+          </router-link>
+
+          <!-- Manajemen Kendaraan (1-Click Direct Link) -->
+          <router-link
+            to="/dashboard/vehicles/management"
+            class="sidebar-link group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-150 mt-0.5"
+            active-class="sidebar-link-active"
+            @click="handleNavClick"
+          >
+            <CarFront class="sidebar-icon w-5 h-5 mr-3 flex-shrink-0" />
+            Manajemen Kendaraan
+          </router-link>
+
           <!-- Penjualan & Faktur (1-Click Direct Link) -->
           <router-link
             to="/dashboard/sales/management"
@@ -277,6 +299,8 @@ import {
   LayoutDashboard,
   Database,
   Warehouse,
+  Truck,
+  CarFront,
   ShoppingCart,
   BarChart3,
   Settings,
@@ -302,6 +326,8 @@ const currentRouteTitle = computed(() => {
     case 'Products': return 'Data Master Produk'
     case 'Partners': return 'Data Mitra (Klien & Supplier)'
     case 'StockManagement': return 'Gudang & Stok'
+    case 'ShipmentManagement': return 'Pengiriman & Tracking'
+    case 'VehicleManagement': return 'Manajemen Kendaraan'
     case 'SalesManagement': return 'Penjualan & Faktur'
     case 'ProfitReport': return 'Laporan Laba Rugi'
     case 'CompanySettings': return 'Profil Perusahaan'

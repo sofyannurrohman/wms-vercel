@@ -51,6 +51,12 @@ func InitDB() {
 				&models.InventoryTransaction{},
 				&models.Invoice{},
 				&models.InvoiceItem{},
+				&models.Shipment{},
+				&models.ShipmentItem{},
+				&models.ShipmentTrackingLog{},
+				&models.ShipmentReturnLog{},
+				&models.Vehicle{},
+				&models.VehicleMaintenanceLog{},
 			)
 			if err != nil {
 				log.Fatalf("Failed to migrate database: %v", err)

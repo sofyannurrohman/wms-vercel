@@ -12,6 +12,10 @@
       "destination": "/api/index?__path=/auth/$1"
     },
     {
+      "source": "/public/(.*)",
+      "destination": "/api/index?__path=/public/$1"
+    },
+    {
       "source": "/ping",
       "destination": "/api/index?__path=/ping"
     },

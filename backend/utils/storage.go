@@ -28,18 +28,23 @@ func UseVercelBlob() bool {
 	return strings.TrimSpace(os.Getenv("BLOB_READ_WRITE_TOKEN")) != ""
 }
 
-// UploadProductImage stores a product image either in Vercel Blob (when BLOB_READ_WRITE_TOKEN
-// is configured) or in local ./uploads/products for local development.
-func UploadProductImage(ctx context.Context, filename string, contentType string, data []byte) (string, error) {
+// UploadImage stores an image in the specified folder either in Vercel Blob
+// (when BLOB_READ_WRITE_TOKEN is configured) or on local disk under ./uploads/<folder>.
+func UploadImage(ctx context.Context, folder, filename, contentType string, data []byte) (string, error) {
+	cleanFolder := strings.Trim(folder, "/")
+	if cleanFolder == "" {
+		cleanFolder = "misc"
+	}
+
 	token := strings.TrimSpace(os.Getenv("BLOB_READ_WRITE_TOKEN"))
 	if token != "" {
-		return uploadToVercelBlob(ctx, token, "products/"+filename, contentType, data)
+		return uploadToVercelBlob(ctx, token, cleanFolder+"/"+filename, contentType, data)
 	}
-	return saveToLocalDisk(filename, data)
+	return saveToLocalDisk(cleanFolder, filename, data)
 }
 
-// DeleteProductImage removes a previously stored product image (best-effort).
-func DeleteProductImage(ctx context.Context, imageURL string) {
+// DeleteImage removes a previously stored image (best-effort).
+func DeleteImage(ctx context.Context, imageURL string) {
 	if imageURL == "" {
 		return
 	}
@@ -54,6 +59,17 @@ func DeleteProductImage(ctx context.Context, imageURL string) {
 		oldPath := "." + imageURL
 		_ = os.Remove(oldPath)
 	}
+}
+
+// UploadProductImage stores a product image either in Vercel Blob (when BLOB_READ_WRITE_TOKEN
+// is configured) or in local ./uploads/products for local development.
+func UploadProductImage(ctx context.Context, filename string, contentType string, data []byte) (string, error) {
+	return UploadImage(ctx, "products", filename, contentType, data)
+}
+
+// DeleteProductImage removes a previously stored product image (best-effort).
+func DeleteProductImage(ctx context.Context, imageURL string) {
+	DeleteImage(ctx, imageURL)
 }
 
 func uploadToVercelBlob(ctx context.Context, token, pathname, contentType string, data []byte) (string, error) {
@@ -127,8 +143,8 @@ func deleteFromVercelBlob(ctx context.Context, token, blobURL string) error {
 	return nil
 }
 
-func saveToLocalDisk(filename string, data []byte) (string, error) {
-	uploadDir := filepath.Join(".", "uploads", "products")
+func saveToLocalDisk(folder, filename string, data []byte) (string, error) {
+	uploadDir := filepath.Join(".", "uploads", folder)
 	if err := os.MkdirAll(uploadDir, 0755); err != nil {
 		return "", fmt.Errorf("gagal membuat direktori upload: %w", err)
 	}
@@ -138,5 +154,5 @@ func saveToLocalDisk(filename string, data []byte) (string, error) {
 		return "", fmt.Errorf("gagal menulis file: %w", err)
 	}
 
-	return "/uploads/products/" + filename, nil
+	return "/uploads/" + folder + "/" + filename, nil
 }

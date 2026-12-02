@@ -62,3 +62,24 @@ func TestRestoreRewrittenPath_ProtectedRouteRequiresAuth(t *testing.T) {
 		t.Fatalf("expected status 401 without bearer token, got %d (body: %s)", rec.Code, rec.Body.String())
 	}
 }
+
+func TestRestoreRewrittenPath_ShipmentsProtectedAndPublicRoute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := router.BuildEngine()
+
+	req := httptest.NewRequest(http.MethodGet, "/api/index?__path=/api/shipments&status=IN_TRANSIT", nil)
+	restoreRewrittenPath(req)
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected status 401 for /api/shipments without token, got %d", rec.Code)
+	}
+
+	pubReq := httptest.NewRequest(http.MethodGet, "/api/index?__path=/public/track/TRK-12345678", nil)
+	restoreRewrittenPath(pubReq)
+	if pubReq.URL.Path != "/public/track/TRK-12345678" {
+		t.Fatalf("expected restored public path /public/track/TRK-12345678, got %s", pubReq.URL.Path)
+	}
+}

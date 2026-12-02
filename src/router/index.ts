@@ -25,6 +25,12 @@ const routes = [
       
       // Gudang & Inventori
       { path: 'inventory/management', name: 'StockManagement', component: () => import('../views/dashboard/inventory/StockManagement.vue') },
+
+      // Pengiriman & Tracking (Barang Keluar, Masuk Kembali, Tracking)
+      { path: 'shipments/management', name: 'ShipmentManagement', component: () => import('../views/dashboard/shipments/ShipmentManagement.vue') },
+
+      // Manajemen Kendaraan (Armada)
+      { path: 'vehicles/management', name: 'VehicleManagement', component: () => import('../views/dashboard/vehicles/VehicleManagement.vue') },
       
       // Penjualan & Faktur (Pusat Transaksi & Faktur Terpadu)
       { path: 'sales/management', name: 'SalesManagement', component: () => import('../views/dashboard/sales/SalesManagement.vue') },
@@ -45,6 +51,17 @@ const routes = [
     name: 'PrintInvoice',
     component: () => import('../views/print/InvoicePrint.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/print/shipment/:id',
+    name: 'PrintShipment',
+    component: () => import('../views/print/ShipmentPrint.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/track/:code?',
+    name: 'PublicTracking',
+    component: () => import('../views/PublicTracking.vue')
   }
 ]
 

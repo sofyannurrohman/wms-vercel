@@ -54,6 +54,12 @@ func BuildEngine() *gin.Engine {
 		auth.POST("/login", controllers.Login)
 	}
 
+	// Public shipment tracking (no authentication required, non-sensitive fields only)
+	public := r.Group("/public")
+	{
+		public.GET("/track/:code", controllers.GetPublicTracking)
+	}
+
 	api := r.Group("/api")
 	api.Use(middleware.AuthRequired())
 	{
@@ -79,6 +85,24 @@ func BuildEngine() *gin.Engine {
 		api.POST("/inventory/inbound", controllers.CreateInbound)
 		api.POST("/inventory/adjustment", controllers.CreateAdjustment)
 		api.GET("/inventory/stock-card/:product_id", controllers.GetStockCard)
+
+		// Shipments & Delivery Tracking (Barang Keluar, Masuk Kembali, Tracking)
+		api.GET("/shipments", controllers.GetShipments)
+		api.POST("/shipments", controllers.CreateShipment)
+		api.GET("/shipments/:id", controllers.GetShipmentDetail)
+		api.POST("/shipments/:id/tracking", controllers.AddTrackingLog)
+		api.POST("/shipments/:id/proof", controllers.UploadShipmentProof)
+		api.POST("/shipments/:id/return", controllers.ReturnShipmentItems)
+		api.POST("/shipments/:id/cancel", controllers.CancelShipment)
+
+		// Vehicles & Fleet Management (Manajemen Kendaraan)
+		api.GET("/vehicles", controllers.GetVehicles)
+		api.POST("/vehicles", controllers.CreateVehicle)
+		api.GET("/vehicles/:id", controllers.GetVehicleDetail)
+		api.PUT("/vehicles/:id", controllers.UpdateVehicle)
+		api.DELETE("/vehicles/:id", controllers.DeleteVehicle)
+		api.POST("/vehicles/:id/restore", controllers.RestoreVehicle)
+		api.POST("/vehicles/:id/maintenance", controllers.AddVehicleMaintenance)
 
 		// Sales
 		api.POST("/sales/invoice", controllers.CreateInvoice)
