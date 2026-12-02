@@ -1,0 +1,22 @@
+# Environment files — JANGAN commit ke Git
+.env
+.env.local
+.env.*.local
+
+# Tetap izinkan template yang aman untuk di-commit
+!.env.example
+
+# Dependencies & build outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+.vercel/
+uploads/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
+.idea/
