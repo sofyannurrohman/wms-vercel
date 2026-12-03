@@ -206,7 +206,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import api from '../plugins/axios'
+import api, { getNetworkErrorInfo } from '../plugins/axios'
 import { notify } from '@/lib/notify'
 import {
   LayoutDashboard,
@@ -260,7 +260,11 @@ const handleLogin = async () => {
     notify.success(`Selamat datang kembali, ${response.data.user?.username || 'Admin'}!`, 'Anda berhasil masuk ke sistem.')
     router.push('/dashboard')
   } catch (err: any) {
-    error.value = err.response?.data?.error || 'Gagal masuk. Periksa kembali email/username dan password Anda.'
+    if (!err.response) {
+      error.value = getNetworkErrorInfo(err).message
+    } else {
+      error.value = err.response?.data?.error || 'Gagal masuk. Periksa kembali email/username dan password Anda.'
+    }
   } finally {
     loading.value = false
   }

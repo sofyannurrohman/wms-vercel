@@ -14,9 +14,29 @@ declare module 'axios' {
   }
 }
 
+/** Classify client-side network/timeout/offline errors when no HTTP response is received. */
+export function getNetworkErrorInfo(error: any): { title: string; message: string } {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return {
+      title: 'Tidak Ada Koneksi Internet',
+      message: 'Perangkat Anda sedang offline. Periksa koneksi internet Anda.',
+    }
+  }
+  if (error?.code === 'ECONNABORTED' || error?.message?.toLowerCase().includes('timeout')) {
+    return {
+      title: 'Koneksi Timeout',
+      message: 'Server membutuhkan waktu terlalu lama untuk merespons. Silakan coba lagi.',
+    }
+  }
+  return {
+    title: 'Koneksi Gagal',
+    message: 'Tidak dapat terhubung ke server. Periksa jaringan Anda atau coba beberapa saat lagi.',
+  }
+}
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : ''),
-  timeout: 30000,
+  timeout: 45000,
 })
 
 // Request Interceptor
@@ -64,9 +84,10 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    // Tangani Network Error (Server down / tidak terhubung)
+    // Tangani Network Error (Server down / tidak terhubung / timeout / offline)
     if (!error.response && !isSilent) {
-      notify.error('Koneksi Gagal', 'Tidak dapat terhubung ke server. Periksa jaringan Anda.')
+      const { title, message } = getNetworkErrorInfo(error)
+      notify.error(title, message)
       return Promise.reject(error)
     }
 
