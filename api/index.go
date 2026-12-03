@@ -18,7 +18,7 @@ var (
 func getEngine() *gin.Engine {
 	engineOnce.Do(func() {
 		gin.SetMode(gin.ReleaseMode)
-		engine = router.New()
+		engine = router.BuildEngineWithLazyDB()
 	})
 	return engine
 }

@@ -2,8 +2,10 @@ package router
 
 import (
 	"log"
+	"net/http"
 	"os"
 	"strings"
+	"sync"
 
 	"trading-barang-vercel/backend/controllers"
 	"trading-barang-vercel/backend/db"
@@ -12,6 +14,32 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+var (
+	seedMu sync.Mutex
+	seeded bool
+)
+
+// EnsureInitialized connects to the database and runs initial seeding once.
+// Safe to retry on subsequent requests if an earlier cold-start attempt failed.
+func EnsureInitialized() error {
+	if err := db.EnsureDB(); err != nil {
+		return err
+	}
+
+	seedMu.Lock()
+	defer seedMu.Unlock()
+	if !seeded {
+		if strings.EqualFold(os.Getenv("AUTO_SEED"), "true") {
+			db.RunAutoSeed()
+		} else {
+			// Ensure default users exist on a fresh database without overwriting existing passwords
+			db.SeedActiveUsers(db.DB)
+		}
+		seeded = true
+	}
+	return nil
+}
 
 // New initializes the database (once) and constructs the full Gin HTTP engine.
 func New() *gin.Engine {
@@ -23,21 +51,47 @@ func New() *gin.Engine {
 		log.Println("WARNING: JWT_SECRET environment variable is not set; auth endpoints will reject token operations.")
 	}
 
-	db.InitDB()
-
-	if strings.EqualFold(os.Getenv("AUTO_SEED"), "true") {
-		db.RunAutoSeed()
-	} else {
-		// Ensure default users exist on a fresh database without overwriting existing passwords
-		db.SeedActiveUsers(db.DB)
+	if err := EnsureInitialized(); err != nil {
+		log.Fatalf("Failed to initialize application: %v", err)
 	}
 
-	return BuildEngine()
+	return buildEngine(false)
+}
+
+// BuildEngineWithLazyDB constructs the Gin engine without blocking startup on DB initialization.
+// /ping responds immediately, while DB-backed routes initialize the DB lazily and return 503 on error.
+func BuildEngineWithLazyDB() *gin.Engine {
+	if os.Getenv("GIN_MODE") == "release" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	if strings.TrimSpace(os.Getenv("JWT_SECRET")) == "" {
+		log.Println("WARNING: JWT_SECRET environment variable is not set; auth endpoints will reject token operations.")
+	}
+
+	return buildEngine(true)
 }
 
 // BuildEngine registers all middleware and routes without touching the database.
 // Useful for unit testing routing and path rewriting cleanly.
 func BuildEngine() *gin.Engine {
+	return buildEngine(false)
+}
+
+func requireDB() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := EnsureInitialized(); err != nil {
+			log.Printf("Database initialization error: %v", err)
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+				"error": "Layanan database sedang tidak tersedia. Silakan coba beberapa saat lagi.",
+			})
+			return
+		}
+		c.Next()
+	}
+}
+
+func buildEngine(lazyDB bool) *gin.Engine {
 	r := gin.Default()
 	r.Use(middleware.CORS())
 
@@ -48,6 +102,9 @@ func BuildEngine() *gin.Engine {
 	})
 
 	auth := r.Group("/auth")
+	if lazyDB {
+		auth.Use(requireDB())
+	}
 	{
 		// NOTE: /auth/register has been intentionally removed.
 		// User creation is managed by admins via POST /api/settings/users (requires authentication).
@@ -56,11 +113,17 @@ func BuildEngine() *gin.Engine {
 
 	// Public shipment tracking (no authentication required, non-sensitive fields only)
 	public := r.Group("/public")
+	if lazyDB {
+		public.Use(requireDB())
+	}
 	{
 		public.GET("/track/:code", controllers.GetPublicTracking)
 	}
 
 	api := r.Group("/api")
+	if lazyDB {
+		api.Use(requireDB())
+	}
 	api.Use(middleware.AuthRequired())
 	{
 		// Dashboard stats (real data)

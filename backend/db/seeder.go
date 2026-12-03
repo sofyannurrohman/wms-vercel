@@ -16,6 +16,13 @@ import (
 func SeedActiveUsers(d *gorm.DB) {
 	resetExisting := strings.EqualFold(os.Getenv("RESET_DEFAULT_USERS"), "true")
 
+	if !resetExisting {
+		var hasUser int
+		if err := d.Raw("SELECT 1 FROM users LIMIT 1").Scan(&hasUser).Error; err == nil && hasUser == 1 {
+			return
+		}
+	}
+
 	defaultUsers := []struct {
 		Username string
 		Email    string

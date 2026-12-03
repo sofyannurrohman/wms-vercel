@@ -83,3 +83,18 @@ func TestRestoreRewrittenPath_ShipmentsProtectedAndPublicRoute(t *testing.T) {
 		t.Fatalf("expected restored public path /public/track/TRK-12345678, got %s", pubReq.URL.Path)
 	}
 }
+
+func TestBuildEngineWithLazyDB_PingDoesNotRequireDB(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := router.BuildEngineWithLazyDB()
+
+	req := httptest.NewRequest(http.MethodGet, "/api/index?__path=/ping", nil)
+	restoreRewrittenPath(req)
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for /ping with lazy DB, got %d (body: %s)", rec.Code, rec.Body.String())
+	}
+}

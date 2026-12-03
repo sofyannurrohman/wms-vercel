@@ -203,7 +203,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import api, { getNetworkErrorInfo } from '../plugins/axios'
@@ -233,6 +233,11 @@ const loading = ref(false)
 
 const router = useRouter()
 const authStore = useAuthStore()
+
+onMounted(() => {
+  // Warm up Vercel serverless function while the user enters credentials
+  api.get('/ping', { silent: true }).catch(() => {})
+})
 
 const fillDemoCredentials = () => {
   identifier.value = 'admin@tradingbarang.com'
