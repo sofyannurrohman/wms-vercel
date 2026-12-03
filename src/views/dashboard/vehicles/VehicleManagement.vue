@@ -112,23 +112,21 @@
         <table class="min-w-full divide-y divide-slate-200">
           <thead class="bg-slate-50">
             <tr>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Plat &amp; Kendaraan</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Sopir Tetap</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Plat &amp; Armada</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Pajak STNK &amp; Uji KIR</th>
-              <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Odometer</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Catatan</th>
               <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 bg-white">
             <tr v-if="loading">
-              <td colspan="6" class="px-4 py-12 text-center text-slate-400 text-sm">
+              <td colspan="4" class="px-4 py-12 text-center text-slate-400 text-sm">
                 <Loader2 class="w-7 h-7 animate-spin mx-auto mb-2 text-rose-600" />
                 Memuat data kendaraan...
               </td>
             </tr>
             <tr v-else-if="vehicles.length === 0">
-              <td colspan="6" class="px-4 py-12 text-center text-slate-500 text-sm">
+              <td colspan="4" class="px-4 py-12 text-center text-slate-500 text-sm">
                 Belum ada data kendaraan.
               </td>
             </tr>
@@ -143,14 +141,6 @@
                   </span>
                 </div>
                 <div class="text-sm font-bold text-slate-800 mt-1">{{ v.name }}</div>
-                <div v-if="v.capacity_kg > 0" class="text-[11px] text-slate-400">
-                  Kapasitas: {{ formatNumber(v.capacity_kg) }} kg
-                </div>
-              </td>
-
-              <td class="px-4 py-3.5 align-top">
-                <div class="text-sm font-semibold text-slate-800">{{ v.default_driver || '-' }}</div>
-                <div v-if="v.driver_phone" class="text-xs text-slate-500">{{ v.driver_phone }}</div>
               </td>
 
               <td class="px-4 py-3.5 align-top text-center whitespace-nowrap">
@@ -159,29 +149,8 @@
                 </span>
               </td>
 
-              <td class="px-4 py-3.5 align-top text-xs space-y-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-slate-400 w-10">STNK:</span>
-                  <span class="font-medium" :class="expiryTextClass(v.stnk_expiry)">
-                    {{ formatDateOnly(v.stnk_expiry) }}
-                  </span>
-                  <span v-if="expiryTag(v.stnk_expiry)" class="px-1.5 py-0.5 rounded text-[10px] font-bold" :class="expiryBadgeClass(v.stnk_expiry)">
-                    {{ expiryTag(v.stnk_expiry) }}
-                  </span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <span class="text-slate-400 w-10">KIR:</span>
-                  <span class="font-medium" :class="expiryTextClass(v.kir_expiry)">
-                    {{ formatDateOnly(v.kir_expiry) }}
-                  </span>
-                  <span v-if="expiryTag(v.kir_expiry)" class="px-1.5 py-0.5 rounded text-[10px] font-bold" :class="expiryBadgeClass(v.kir_expiry)">
-                    {{ expiryTag(v.kir_expiry) }}
-                  </span>
-                </div>
-              </td>
-
-              <td class="px-4 py-3.5 align-top text-right text-sm font-mono font-semibold text-slate-700 whitespace-nowrap">
-                {{ formatNumber(v.odometer_km || 0) }} km
+              <td class="px-4 py-3.5 align-top text-xs text-slate-600 max-w-xs">
+                {{ v.notes || '-' }}
               </td>
 
               <td class="px-4 py-3.5 align-top text-right whitespace-nowrap">
@@ -293,73 +262,85 @@
               </select>
             </div>
 
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Sopir Tetap / Penanggung Jawab</label>
-              <input
-                v-model="vehicleForm.default_driver"
-                type="text"
-                placeholder="Nama sopir"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">No. HP Sopir</label>
-              <input
-                v-model="vehicleForm.driver_phone"
-                type="text"
-                placeholder="08xxxxxxxxxx"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Kapasitas Angkut (Kg)</label>
-              <input
-                v-model.number="vehicleForm.capacity_kg"
-                type="number"
-                min="0"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Odometer Saat Ini (Km)</label>
-              <input
-                v-model.number="vehicleForm.odometer_km"
-                type="number"
-                min="0"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Masa Berlaku STNK</label>
-              <input
-                v-model="vehicleForm.stnk_expiry"
-                type="date"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Masa Berlaku Uji KIR</label>
-              <input
-                v-model="vehicleForm.kir_expiry"
-                type="date"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
             <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan (Opsional)</label>
               <textarea
                 v-model="vehicleForm.notes"
                 rows="2"
-                placeholder="Catatan kondisi kendaraan, nomor rangka, dll."
+                placeholder="Catatan singkat kendaraan..."
                 class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
               ></textarea>
             </div>
+
+            <div class="sm:col-span-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                @click="showOptionalDetails = !showOptionalDetails"
+                class="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>{{ showOptionalDetails ? '▾' : '▸' }} Detail Opsional (Sopir / STNK / KIR / Odometer)</span>
+              </button>
+            </div>
+
+            <template v-if="showOptionalDetails">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sopir Tetap / Penanggung Jawab</label>
+                <input
+                  v-model="vehicleForm.default_driver"
+                  type="text"
+                  placeholder="Nama sopir"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">No. HP Sopir</label>
+                <input
+                  v-model="vehicleForm.driver_phone"
+                  type="text"
+                  placeholder="08xxxxxxxxxx"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kapasitas Angkut (Kg)</label>
+                <input
+                  v-model.number="vehicleForm.capacity_kg"
+                  type="number"
+                  min="0"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Odometer Saat Ini (Km)</label>
+                <input
+                  v-model.number="vehicleForm.odometer_km"
+                  type="number"
+                  min="0"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Masa Berlaku STNK</label>
+                <input
+                  v-model="vehicleForm.stnk_expiry"
+                  type="date"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Masa Berlaku Uji KIR</label>
+                <input
+                  v-model="vehicleForm.kir_expiry"
+                  type="date"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+            </template>
           </div>
 
           <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -630,6 +611,7 @@ const summary = ref({
 
 // Form Modal
 const showFormModal = ref(false)
+const showOptionalDetails = ref(false)
 const editingVehicle = ref<Vehicle | null>(null)
 const submitting = ref(false)
 const vehicleForm = ref({
@@ -701,6 +683,7 @@ const toInputDate = (iso?: string) => (iso ? iso.slice(0, 10) : '')
 
 const openFormModal = (v: Vehicle | null) => {
   editingVehicle.value = v
+  showOptionalDetails.value = false
   if (v) {
     vehicleForm.value = {
       plate_number: v.plate_number,
@@ -834,34 +817,6 @@ const statusBadgeClass = (s: string) => {
     case 'MAINTENANCE': return 'bg-amber-50 text-amber-800 border-amber-200'
     default: return 'bg-slate-100 text-slate-500 border-slate-200'
   }
-}
-
-const getExpiryState = (raw?: string): 'EXPIRED' | 'SOON' | 'OK' => {
-  if (!raw) return 'OK'
-  const diffDays = Math.ceil((new Date(raw).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-  if (diffDays < 0) return 'EXPIRED'
-  if (diffDays <= 30) return 'SOON'
-  return 'OK'
-}
-
-const expiryTag = (raw?: string) => {
-  const st = getExpiryState(raw)
-  if (st === 'EXPIRED') return 'Habis'
-  if (st === 'SOON') return 'Segera'
-  return ''
-}
-
-const expiryTextClass = (raw?: string) => {
-  const st = getExpiryState(raw)
-  if (st === 'EXPIRED') return 'text-red-600 font-bold'
-  if (st === 'SOON') return 'text-amber-700 font-bold'
-  return 'text-slate-600'
-}
-
-const expiryBadgeClass = (raw?: string) => {
-  const st = getExpiryState(raw)
-  if (st === 'EXPIRED') return 'bg-red-100 text-red-700'
-  return 'bg-amber-100 text-amber-800'
 }
 
 const formatNumber = (n: number) => new Intl.NumberFormat('id-ID').format(n || 0)

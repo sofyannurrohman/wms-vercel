@@ -28,7 +28,7 @@ type CreateShipmentInput struct {
 	InvoiceID          *uint               `json:"invoice_id"`
 	PartnerID          *uint               `json:"partner_id"`
 	VehicleID          *uint               `json:"vehicle_id"`
-	RecipientName      string              `json:"recipient_name" binding:"required"`
+	RecipientName      string              `json:"recipient_name"`
 	RecipientPhone     string              `json:"recipient_phone"`
 	DestinationAddress string              `json:"destination_address"`
 	CourierName        string              `json:"courier_name"`
@@ -68,6 +68,22 @@ type ReturnShipmentInput struct {
 	Location string                    `json:"location"`
 	Notes    string                    `json:"notes"`
 	Items    []ReturnShipmentItemInput `json:"items" binding:"required,min=1"`
+}
+
+type ShipmentInvoiceItemInput struct {
+	ShipmentItemID uint    `json:"shipment_item_id" binding:"required"`
+	Quantity       int     `json:"quantity" binding:"required,gt=0"`
+	UnitPrice      float64 `json:"unit_price" binding:"required,gt=0"`
+}
+
+type CreateShipmentInvoiceInput struct {
+	PartnerID    uint                       `json:"partner_id"`
+	Items        []ShipmentInvoiceItemInput `json:"items" binding:"required,min=1"`
+	ShippingCost float64                    `json:"shipping_cost"`
+	Discount     float64                    `json:"discount"`
+	IsTaxable    *bool                      `json:"is_taxable"`
+	Status       string                     `json:"status"` // UNPAID (default) or PAID
+	Notes        string                     `json:"notes"`
 }
 
 // --- Pure Domain Helpers (tested in shipment_controller_test.go) ---
@@ -111,17 +127,27 @@ func canTransitionShipmentStatus(current, next string) bool {
 	}
 }
 
+func availableInShipment(it models.ShipmentItem) int {
+	rem := it.QuantitySent - it.QuantityReturned - it.QuantityInvoiced
+	if rem < 0 {
+		return 0
+	}
+	return rem
+}
+
 func computeReturnStatus(items []models.ShipmentItem) string {
 	totalSent := 0
 	totalReturned := 0
+	totalInvoiced := 0
 	for _, it := range items {
 		totalSent += it.QuantitySent
 		totalReturned += it.QuantityReturned
+		totalInvoiced += it.QuantityInvoiced
 	}
 	if totalReturned <= 0 {
 		return models.ShipmentStatusDelivered
 	}
-	if totalReturned >= totalSent {
+	if totalReturned+totalInvoiced >= totalSent {
 		return models.ShipmentStatusReturned
 	}
 	return models.ShipmentStatusPartialReturn
@@ -303,6 +329,11 @@ func CreateShipment(c *gin.Context) {
 	if courierName == "" {
 		courierName = "Armada Internal"
 	}
+	recipientName := strings.TrimSpace(input.RecipientName)
+	if recipientName == "" {
+		recipientName = "Sales Keliling / Kanvas"
+	}
+	input.RecipientName = recipientName
 
 	actor := currentUsername(c)
 	now := time.Now()
@@ -657,10 +688,10 @@ func ReturnShipmentItems(c *gin.Context) {
 			return
 		}
 
-		remaining := sItem.QuantitySent - sItem.QuantityReturned
+		remaining := availableInShipment(*sItem)
 		if ret.Quantity > remaining {
 			tx.Rollback()
-			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Jumlah kembali untuk '%s' (%d) melebihi sisa dikirim (%d)", sItem.Product.Name, ret.Quantity, remaining)})
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Jumlah kembali untuk '%s' (%d) melebihi sisa di armada (%d)", sItem.Product.Name, ret.Quantity, remaining)})
 			return
 		}
 
@@ -913,4 +944,172 @@ func GetPublicTracking(c *gin.Context) {
 		"items":               publicItems,
 		"tracking_logs":       publicLogs,
 	})
+}
+
+// CreateInvoiceFromShipment creates a sales invoice from items carried in a standalone/canvas shipment
+// without deducting warehouse stock again (since stock was already deducted on shipment departure).
+func CreateInvoiceFromShipment(c *gin.Context) {
+	id := c.Param("id")
+	var shipment models.Shipment
+	if err := db.DB.Preload("Items").Preload("Items.Product").First(&shipment, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Pengiriman tidak ditemukan"})
+		return
+	}
+
+	if shipment.Status == models.ShipmentStatusCancelled {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Pengiriman yang sudah dibatalkan tidak dapat dibuatkan faktur"})
+		return
+	}
+	if !shipment.DeductStock {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Pengiriman ini sudah berasal dari faktur atau tidak memotong stok saat keluar"})
+		return
+	}
+
+	var input CreateShipmentInvoiceInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	invoiceStatus := strings.ToUpper(strings.TrimSpace(input.Status))
+	if invoiceStatus == "" {
+		invoiceStatus = "UNPAID"
+	}
+	if invoiceStatus != "UNPAID" && invoiceStatus != "PAID" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Status faktur harus UNPAID atau PAID"})
+		return
+	}
+
+	itemByID := make(map[uint]*models.ShipmentItem, len(shipment.Items))
+	for i := range shipment.Items {
+		itemByID[shipment.Items[i].ID] = &shipment.Items[i]
+	}
+
+	actor := currentUsername(c)
+	tx := db.DB.Begin()
+
+	partnerID := input.PartnerID
+	if partnerID == 0 {
+		var general models.Partner
+		if err := tx.Where("type = ? AND name = ?", "client", "Pelanggan Umum").First(&general).Error; err != nil {
+			general = models.Partner{Type: "client", Name: "Pelanggan Umum"}
+			if err := tx.Create(&general).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyiapkan pelanggan umum"})
+				return
+			}
+		}
+		partnerID = general.ID
+	}
+
+	invoiceNumber := fmt.Sprintf("INV-%d", time.Now().Unix())
+	isTaxable := false
+	if input.IsTaxable != nil {
+		isTaxable = *input.IsTaxable
+	}
+
+	shipmentIDCopy := shipment.ID
+	invoice := models.Invoice{
+		InvoiceNumber: invoiceNumber,
+		PartnerID:     partnerID,
+		ShipmentID:    &shipmentIDCopy,
+		ShippingCost:  input.ShippingCost,
+		Discount:      input.Discount,
+		IsTaxable:     isTaxable,
+		Status:        invoiceStatus,
+	}
+
+	if err := tx.Create(&invoice).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat faktur dari pengiriman"})
+		return
+	}
+
+	var totalDPP float64
+	var summaryParts []string
+	for _, itemInput := range input.Items {
+		sItem, ok := itemByID[itemInput.ShipmentItemID]
+		if !ok {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Item pengiriman ID %d tidak ditemukan", itemInput.ShipmentItemID)})
+			return
+		}
+
+		available := availableInShipment(*sItem)
+		if itemInput.Quantity > available {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": fmt.Sprintf("Jumlah terjual untuk '%s' (%d) melebihi sisa di armada (%d)", sItem.Product.Name, itemInput.Quantity, available),
+			})
+			return
+		}
+
+		subtotal := float64(itemInput.Quantity) * itemInput.UnitPrice
+		totalDPP += subtotal
+
+		invoiceItem := models.InvoiceItem{
+			InvoiceID: invoice.ID,
+			ProductID: sItem.ProductID,
+			Quantity:  itemInput.Quantity,
+			UnitPrice: itemInput.UnitPrice,
+			Subtotal:  subtotal,
+			HPPAtSale: sItem.Product.AverageHPP,
+		}
+		if err := tx.Create(&invoiceItem).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan item faktur"})
+			return
+		}
+
+		sItem.QuantityInvoiced += itemInput.Quantity
+		if err := tx.Model(&models.ShipmentItem{}).Where("id = ?", sItem.ID).
+			Update("quantity_invoiced", sItem.QuantityInvoiced).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui jumlah terjual pada pengiriman"})
+			return
+		}
+
+		summaryParts = append(summaryParts, fmt.Sprintf("%s x%d", sItem.Product.Name, itemInput.Quantity))
+	}
+
+	ppnRate := 0.0
+	if isTaxable {
+		ppnRate = 11.0
+		var profile models.CompanyProfile
+		if err := tx.First(&profile).Error; err == nil && profile.PPNRate > 0 {
+			ppnRate = profile.PPNRate
+		}
+	}
+
+	totalPPN := totalDPP * (ppnRate / 100.0)
+	invoice.TotalDPP = totalDPP
+	invoice.TotalPPN = totalPPN
+	invoice.GrandTotal = totalDPP + totalPPN + input.ShippingCost - input.Discount
+
+	if err := tx.Save(&invoice).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyelesaikan total faktur"})
+		return
+	}
+
+	desc := fmt.Sprintf("Faktur %s diterbitkan dari armada keliling: %s.", invoiceNumber, strings.Join(summaryParts, ", "))
+	if strings.TrimSpace(input.Notes) != "" {
+		desc += " Catatan: " + strings.TrimSpace(input.Notes)
+	}
+	logEntry := models.ShipmentTrackingLog{
+		ShipmentID:  shipment.ID,
+		Status:      shipment.Status,
+		Location:    "Penjualan Lapangan",
+		Description: desc,
+		RecordedBy:  actor,
+	}
+	if err := tx.Create(&logEntry).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mencatat log pembuatan faktur"})
+		return
+	}
+
+	tx.Commit()
+	db.DB.Preload("Partner").Preload("Items").Preload("Items.Product").First(&invoice, invoice.ID)
+	c.JSON(http.StatusCreated, invoice)
 }

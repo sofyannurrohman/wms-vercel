@@ -6,6 +6,7 @@ type Invoice struct {
 	gorm.Model
 	InvoiceNumber string        `gorm:"uniqueIndex;not null" json:"invoice_number"`
 	PartnerID     uint          `gorm:"not null" json:"partner_id"`
+	ShipmentID    *uint         `gorm:"index" json:"shipment_id,omitempty"`
 	TotalDPP      float64       `json:"total_dpp"`
 	TotalPPN      float64       `json:"total_ppn"`
 	GrandTotal    float64       `json:"grand_total"`

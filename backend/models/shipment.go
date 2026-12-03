@@ -51,6 +51,7 @@ type ShipmentItem struct {
 	ShipmentID       uint    `gorm:"not null;index" json:"shipment_id"`
 	ProductID        uint    `gorm:"not null" json:"product_id"`
 	QuantitySent     int     `gorm:"not null" json:"quantity_sent"`
+	QuantityInvoiced int     `gorm:"default:0" json:"quantity_invoiced"`
 	QuantityReturned int     `gorm:"default:0" json:"quantity_returned"`
 	Notes            string  `json:"notes"`
 	Product          Product `gorm:"foreignKey:ProductID" json:"product"`

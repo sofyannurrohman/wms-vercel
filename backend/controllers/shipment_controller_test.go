@@ -75,3 +75,28 @@ func TestDefaultDeductStock(t *testing.T) {
 		t.Error("explicit false should override standalone default")
 	}
 }
+
+func TestAvailableInShipment(t *testing.T) {
+	item := models.ShipmentItem{
+		QuantitySent:     20,
+		QuantityInvoiced: 12,
+		QuantityReturned: 5,
+	}
+	if got := availableInShipment(item); got != 3 {
+		t.Fatalf("expected 3 remaining in shipment, got %d", got)
+	}
+
+	exhausted := models.ShipmentItem{
+		QuantitySent:     10,
+		QuantityInvoiced: 6,
+		QuantityReturned: 4,
+	}
+	if got := availableInShipment(exhausted); got != 0 {
+		t.Fatalf("expected 0 remaining when invoiced+returned equals sent, got %d", got)
+	}
+
+	status := computeReturnStatus([]models.ShipmentItem{exhausted})
+	if status != models.ShipmentStatusReturned {
+		t.Fatalf("expected RETURNED when invoiced+returned covers sent, got %s", status)
+	}
+}

@@ -155,6 +155,7 @@ func buildEngine(lazyDB bool) *gin.Engine {
 		api.GET("/shipments/:id", controllers.GetShipmentDetail)
 		api.POST("/shipments/:id/tracking", controllers.AddTrackingLog)
 		api.POST("/shipments/:id/proof", controllers.UploadShipmentProof)
+		api.POST("/shipments/:id/invoice", controllers.CreateInvoiceFromShipment)
 		api.POST("/shipments/:id/return", controllers.ReturnShipmentItems)
 		api.POST("/shipments/:id/cancel", controllers.CancelShipment)
 

@@ -111,7 +111,14 @@ func schemaReady(conn *gorm.DB) bool {
 
 	var ready bool
 	err := conn.WithContext(ctx).Raw(
-		"SELECT to_regclass('users') IS NOT NULL AND to_regclass('vehicle_maintenance_logs') IS NOT NULL",
+		`SELECT to_regclass('users') IS NOT NULL
+			AND to_regclass('vehicle_maintenance_logs') IS NOT NULL
+			AND EXISTS (
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = CURRENT_SCHEMA()
+				  AND table_name = 'shipment_items'
+				  AND column_name = 'quantity_invoiced'
+			)`,
 	).Scan(&ready).Error
 	return err == nil && ready
 }

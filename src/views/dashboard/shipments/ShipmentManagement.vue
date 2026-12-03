@@ -170,9 +170,15 @@
               </td>
 
               <td class="px-4 py-3.5 align-top text-center">
-                <div class="inline-flex items-center gap-1.5 text-xs font-bold">
+                <div class="inline-flex items-center gap-1.5 text-xs font-bold flex-wrap justify-center">
                   <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
                     Keluar: {{ totalSent(shp) }}
+                  </span>
+                  <span
+                    v-if="totalInvoiced(shp) > 0"
+                    class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700"
+                  >
+                    Faktur: {{ totalInvoiced(shp) }}
                   </span>
                   <span
                     v-if="totalReturned(shp) > 0"
@@ -181,7 +187,12 @@
                     Kembali: {{ totalReturned(shp) }}
                   </span>
                 </div>
-                <div class="text-[11px] text-slate-400 mt-1">{{ shp.items?.length || 0 }} jenis produk</div>
+                <div class="text-[11px] text-slate-400 mt-1">
+                  {{ shp.items?.length || 0 }} produk
+                  <span v-if="shp.deduct_stock && totalRemaining(shp) > 0" class="text-blue-600 font-semibold">
+                    • Sisa di armada: {{ totalRemaining(shp) }}
+                  </span>
+                </div>
               </td>
 
               <td class="px-4 py-3.5 align-top text-center whitespace-nowrap">
@@ -202,6 +213,16 @@
                   >
                     <MapPin class="w-3.5 h-3.5" />
                     <span>Tracking</span>
+                  </button>
+
+                  <button
+                    v-if="canCreateInvoice(shp)"
+                    @click="openInvoiceModal(shp.ID)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                    title="Buat Faktur dari Barang Armada Keliling"
+                  >
+                    <Receipt class="w-3.5 h-3.5" />
+                    <span>Faktur</span>
                   </button>
 
                   <button
@@ -266,8 +287,8 @@
                   : 'border-slate-200 hover:bg-slate-50'
               "
             >
-              <div class="text-sm font-bold text-slate-900">Pengiriman Mandiri (Barang Keluar)</div>
-              <p class="text-xs text-slate-500 mt-0.5">Otomatis memotong stok gudang &amp; mencatat kartu stok.</p>
+              <div class="text-sm font-bold text-slate-900">Sales Keliling / Barang Keluar</div>
+              <p class="text-xs text-slate-500 mt-0.5">Tanpa faktur awal. Otomatis memotong stok gudang saat keluar.</p>
             </button>
 
             <button
@@ -320,12 +341,11 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Penerima <span class="text-red-500">*</span></label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Penerima / Sales (Opsional)</label>
               <input
                 v-model="createForm.recipient_name"
-                required
                 type="text"
-                placeholder="Nama penerima / PIC tujuan"
+                placeholder="Kosongkan untuk 'Sales Keliling / Kanvas'"
                 class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
               />
             </div>
@@ -377,56 +397,68 @@
                 </option>
               </select>
               <p class="text-[11px] text-slate-400 mt-1">
-                Memilih kendaraan otomatis mengisi Sopir &amp; Plat Nomor, serta mengubah status kendaraan menjadi <strong>Sedang Mengirim</strong> saat berangkat.
+                Memilih armada otomatis mengubah status kendaraan menjadi <strong>Sedang Mengirim</strong> saat berangkat.
               </p>
             </div>
 
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Kurir / Ekspedisi</label>
-              <input
-                v-model="createForm.courier_name"
-                type="text"
-                placeholder="Contoh: Armada Internal, JNE Cargo, J&T, Indah Cargo"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
+            <div class="sm:col-span-2">
+              <button
+                type="button"
+                @click="showCreateOptional = !showCreateOptional"
+                class="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>{{ showCreateOptional ? '▾' : '▸' }} Detail Tambahan (Kurir / Resi / Sopir / Estimasi)</span>
+              </button>
             </div>
 
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Resi / Kode Tracking (Opsional)</label>
-              <input
-                v-model="createForm.tracking_code"
-                type="text"
-                placeholder="Kosongkan untuk generate otomatis (TRK-...)"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sopir / Kurir</label>
-              <input
-                v-model="createForm.driver_name"
-                type="text"
-                placeholder="Opsional (untuk armada sendiri)"
-                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Plat Kendaraan &amp; Estimasi Tiba</label>
-              <div class="grid grid-cols-2 gap-2">
+            <template v-if="showCreateOptional">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kurir / Ekspedisi</label>
                 <input
-                  v-model="createForm.vehicle_number"
+                  v-model="createForm.courier_name"
                   type="text"
-                  placeholder="L 1234 AB"
-                  class="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
-                />
-                <input
-                  v-model="createForm.estimated_arrival"
-                  type="date"
-                  class="px-2.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                  placeholder="Contoh: Armada Internal, JNE Cargo"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
                 />
               </div>
-            </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Resi / Kode Tracking (Opsional)</label>
+                <input
+                  v-model="createForm.tracking_code"
+                  type="text"
+                  placeholder="Kosongkan untuk generate otomatis (TRK-...)"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sopir / Sales</label>
+                <input
+                  v-model="createForm.driver_name"
+                  type="text"
+                  placeholder="Opsional"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Plat Kendaraan &amp; Estimasi Tiba</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <input
+                    v-model="createForm.vehicle_number"
+                    type="text"
+                    placeholder="L 1234 AB"
+                    class="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                  />
+                  <input
+                    v-model="createForm.estimated_arrival"
+                    type="date"
+                    class="px-2.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                  />
+                </div>
+              </div>
+            </template>
           </div>
 
           <!-- Daftar Barang Keluar -->
@@ -617,8 +649,9 @@
                   <tr>
                     <th class="px-3 py-2 text-left">Produk</th>
                     <th class="px-3 py-2 text-center">Dikirim</th>
+                    <th class="px-3 py-2 text-center">Terjual (Faktur)</th>
                     <th class="px-3 py-2 text-center">Masuk Kembali</th>
-                    <th class="px-3 py-2 text-center">Nett di Tujuan</th>
+                    <th class="px-3 py-2 text-center">Sisa di Armada</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
@@ -628,11 +661,14 @@
                       <div class="text-xs font-mono text-slate-400">{{ item.product?.sku }}</div>
                     </td>
                     <td class="px-3 py-2 text-center font-semibold text-slate-700">{{ item.quantity_sent }}</td>
+                    <td class="px-3 py-2 text-center font-semibold" :class="(item.quantity_invoiced || 0) > 0 ? 'text-emerald-600' : 'text-slate-400'">
+                      {{ item.quantity_invoiced || 0 }}
+                    </td>
                     <td class="px-3 py-2 text-center font-semibold" :class="item.quantity_returned > 0 ? 'text-rose-600' : 'text-slate-400'">
                       {{ item.quantity_returned }}
                     </td>
-                    <td class="px-3 py-2 text-center font-bold text-emerald-700">
-                      {{ item.quantity_sent - item.quantity_returned }}
+                    <td class="px-3 py-2 text-center font-bold text-blue-700">
+                      {{ Math.max(0, item.quantity_sent - (item.quantity_invoiced || 0) - item.quantity_returned) }}
                     </td>
                   </tr>
                 </tbody>
@@ -894,6 +930,131 @@
         </form>
       </div>
     </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- MODAL 4: BUAT FAKTUR DARI ARMADA KELILING                               -->
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <div v-if="showInvoiceModal && invoiceTarget" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+      <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Buat Faktur dari Armada Keliling</h3>
+            <p class="text-xs text-slate-600 mt-0.5">
+              {{ invoiceTarget.shipment_number }} • Stok gudang tidak dipotong ulang (sudah terpotong saat berangkat).
+            </p>
+          </div>
+          <button @click="showInvoiceModal = false" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitCreateInvoice" class="p-6 overflow-y-auto space-y-4 flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pelanggan / Pembeli</label>
+              <select
+                v-model="invoiceForm.partner_id"
+                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+              >
+                <option :value="0">Pelanggan Umum</option>
+                <option v-for="p in partners" :key="p.ID" :value="p.ID">
+                  {{ p.name }} ({{ p.type }})
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status Pembayaran</label>
+              <select
+                v-model="invoiceForm.status"
+                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+              >
+                <option value="UNPAID">Belum Lunas (UNPAID)</option>
+                <option value="PAID">Lunas (PAID)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <label class="block text-xs font-semibold text-slate-700">Pilih Barang Terjual dari Armada</label>
+            <div v-for="item in invoiceForm.items" :key="item.shipment_item_id" class="p-3 border border-slate-200 rounded-xl bg-slate-50/70 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-sm font-bold text-slate-800">{{ item.product_name }}</div>
+                <span class="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                  Sisa di armada: {{ item.max_qty }}
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jumlah Terjual</label>
+                  <input
+                    v-model.number="item.quantity"
+                    type="number"
+                    min="0"
+                    :max="item.max_qty"
+                    class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white font-semibold"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Harga Jual / Unit (Rp)</label>
+                  <input
+                    v-model.number="item.unit_price"
+                    type="number"
+                    min="0"
+                    class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Diskon (Rp)</label>
+              <input v-model.number="invoiceForm.discount" type="number" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ongkos Kirim (Rp)</label>
+              <input v-model.number="invoiceForm.shipping_cost" type="number" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div class="flex items-end pb-2">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input v-model="invoiceForm.is_taxable" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+                <span>Kenakan PPN</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan (Opsional)</label>
+            <input
+              v-model="invoiceForm.notes"
+              type="text"
+              placeholder="Contoh: Penjualan di Toko Berkah Jaya..."
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              @click="showInvoiceModal = false"
+              class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              :disabled="submittingInvoice"
+              class="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-60 cursor-pointer"
+            >
+              <Loader2 v-if="submittingInvoice" class="w-4 h-4 animate-spin" />
+              <span>Terbitkan Faktur</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -916,7 +1077,8 @@ import {
   Loader2,
   Trash2,
   Camera,
-  ExternalLink
+  ExternalLink,
+  Receipt
 } from '@lucide/vue'
 
 interface Product {
@@ -924,6 +1086,7 @@ interface Product {
   sku: string
   name: string
   current_stock: number
+  standard_price?: number
 }
 
 interface Partner {
@@ -959,6 +1122,7 @@ interface ShipmentItem {
   ID: number
   product_id: number
   quantity_sent: number
+  quantity_invoiced?: number
   quantity_returned: number
   notes: string
   product?: Product
@@ -1049,6 +1213,7 @@ const statusTabs = [
 
 // Create Modal State
 const showCreateModal = ref(false)
+const showCreateOptional = ref(false)
 const createMode = ref<'standalone' | 'invoice'>('standalone')
 const selectedInvoiceId = ref<number>(0)
 const submitting = ref(false)
@@ -1147,6 +1312,7 @@ const selectStatusTab = (val: string) => {
 // Create Modal Handlers
 const openCreateModal = async () => {
   await fetchSupportingData()
+  showCreateOptional.value = false
   createMode.value = 'standalone'
   selectedInvoiceId.value = 0
   createForm.value = {
@@ -1339,13 +1505,13 @@ const openReturnModal = async (id: number) => {
       location: 'Gudang Utama',
       notes: '',
       items: (shp.items || [])
-        .filter((it) => it.quantity_sent - it.quantity_returned > 0)
+        .filter((it) => it.quantity_sent - it.quantity_returned - (it.quantity_invoiced || 0) > 0)
         .map((it) => ({
           shipment_item_id: it.ID,
           product_name: `${it.product?.sku || ''} — ${it.product?.name || 'Produk'}`,
           quantity_sent: it.quantity_sent,
           quantity_returned: it.quantity_returned,
-          max_return: it.quantity_sent - it.quantity_returned,
+          max_return: it.quantity_sent - it.quantity_returned - (it.quantity_invoiced || 0),
           quantity: 0,
           condition: 'GOOD',
           reason: ''
@@ -1412,6 +1578,103 @@ const confirmCancel = async (shp: Shipment) => {
   }
 }
 
+// Invoice from Canvas Shipment Modal
+const showInvoiceModal = ref(false)
+const submittingInvoice = ref(false)
+const invoiceTarget = ref<Shipment | null>(null)
+const invoiceForm = ref<{
+  partner_id: number
+  status: 'UNPAID' | 'PAID'
+  is_taxable: boolean
+  shipping_cost: number
+  discount: number
+  notes: string
+  items: Array<{
+    shipment_item_id: number
+    product_name: string
+    max_qty: number
+    quantity: number
+    unit_price: number
+  }>
+}>({
+  partner_id: 0,
+  status: 'UNPAID',
+  is_taxable: false,
+  shipping_cost: 0,
+  discount: 0,
+  notes: '',
+  items: []
+})
+
+const openInvoiceModal = async (shipmentId: number) => {
+  try {
+    await fetchSupportingData()
+    const res = await api.get(`/api/shipments/${shipmentId}`)
+    const shp: Shipment = res.data
+    invoiceTarget.value = shp
+    invoiceForm.value = {
+      partner_id: shp.partner_id || 0,
+      status: 'UNPAID',
+      is_taxable: false,
+      shipping_cost: 0,
+      discount: 0,
+      notes: '',
+      items: (shp.items || [])
+        .filter((it) => it.quantity_sent - it.quantity_returned - (it.quantity_invoiced || 0) > 0)
+        .map((it) => ({
+          shipment_item_id: it.ID,
+          product_name: `${it.product?.sku || ''} — ${it.product?.name || 'Produk'}`,
+          max_qty: it.quantity_sent - it.quantity_returned - (it.quantity_invoiced || 0),
+          quantity: 0,
+          unit_price: it.product?.standard_price || 0
+        }))
+    }
+    showInvoiceModal.value = true
+  } catch (err) {
+    notify.error(err)
+  }
+}
+
+const submitCreateInvoice = async () => {
+  if (!invoiceTarget.value) return
+  const itemsToInvoice = invoiceForm.value.items
+    .filter((it) => it.quantity > 0)
+    .map((it) => ({
+      shipment_item_id: it.shipment_item_id,
+      quantity: it.quantity,
+      unit_price: it.unit_price
+    }))
+
+  if (itemsToInvoice.length === 0) {
+    notify.warning('Masukkan minimal 1 jumlah barang yang terjual.')
+    return
+  }
+  if (itemsToInvoice.some((it) => it.unit_price <= 0)) {
+    notify.warning('Harga jual harus lebih dari 0 untuk setiap item yang terjual.')
+    return
+  }
+
+  submittingInvoice.value = true
+  try {
+    const res = await api.post(`/api/shipments/${invoiceTarget.value.ID}/invoice`, {
+      partner_id: invoiceForm.value.partner_id,
+      status: invoiceForm.value.status,
+      is_taxable: invoiceForm.value.is_taxable,
+      shipping_cost: invoiceForm.value.shipping_cost,
+      discount: invoiceForm.value.discount,
+      notes: invoiceForm.value.notes,
+      items: itemsToInvoice
+    })
+    notify.success(`Faktur ${res.data.invoice_number} diterbitkan`, 'Stok gudang tidak dipotong ulang.')
+    showInvoiceModal.value = false
+    await fetchShipments()
+  } catch (err) {
+    notify.error(err)
+  } finally {
+    submittingInvoice.value = false
+  }
+}
+
 // Helpers
 const copyTrackingLink = async (code: string) => {
   const url = `${window.location.origin}/track/${encodeURIComponent(code)}`
@@ -1425,11 +1688,19 @@ const copyTrackingLink = async (code: string) => {
 
 const canRecordReturn = (shp: Shipment) => {
   if (shp.status === 'CANCELLED' || shp.status === 'RETURNED') return false
-  return totalSent(shp) - totalReturned(shp) > 0
+  return totalRemaining(shp) > 0
+}
+
+const canCreateInvoice = (shp: Shipment) => {
+  if (!shp.deduct_stock) return false
+  if (shp.status === 'CANCELLED' || shp.status === 'RETURNED') return false
+  return totalRemaining(shp) > 0
 }
 
 const totalSent = (shp: Shipment) => (shp.items || []).reduce((acc, it) => acc + it.quantity_sent, 0)
+const totalInvoiced = (shp: Shipment) => (shp.items || []).reduce((acc, it) => acc + (it.quantity_invoiced || 0), 0)
 const totalReturned = (shp: Shipment) => (shp.items || []).reduce((acc, it) => acc + it.quantity_returned, 0)
+const totalRemaining = (shp: Shipment) => Math.max(0, totalSent(shp) - totalInvoiced(shp) - totalReturned(shp))
 const latestLocation = (shp: Shipment) => shp.tracking_logs?.[0]?.location || ''
 
 const statusLabel = (status: string) => {
